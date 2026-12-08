@@ -1,0 +1,675 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>J.A.R.V.I.S. HUD Interface</title>
+<style>
+  :root {
+    --hud-cyan: #00e5ff;
+    --hud-cyan-dim: rgba(0, 229, 255, 0.22);
+    --hud-amber: #ff9d00;
+    --bg-deep: #020711;
+    --bg-mid: #07192d;
+  }
+
+  * {
+    box-sizing: border-box;
+  }
+
+  body {
+    margin: 0;
+    min-height: 100vh;
+    color: var(--hud-cyan);
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Hiragino Sans', sans-serif;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 18px;
+    overflow-x: hidden;
+    user-select: none;
+    background-color: var(--bg-deep);
+    background-image:
+      radial-gradient(circle at 50% 34%, rgba(0, 195, 255, 0.18) 0%, rgba(7, 25, 45, 0.72) 42%, rgba(2, 7, 17, 0.98) 78%),
+      linear-gradient(to right, rgba(0, 229, 255, 0.06) 1px, transparent 1px),
+      linear-gradient(to bottom, rgba(0, 229, 255, 0.06) 1px, transparent 1px);
+    background-size: 100% 100%, 36px 36px, 36px 36px;
+  }
+
+  body::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    background: radial-gradient(circle at center, transparent 52%, rgba(0, 4, 12, 0.78) 100%);
+    z-index: 0;
+  }
+
+  .hud-wrap {
+    position: relative;
+    z-index: 1;
+    width: 100%;
+    max-width: 520px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+
+  .hud-header {
+    width: 100%;
+    display: flex;
+    justify-content: space-between;
+    font-size: 0.72rem;
+    letter-spacing: 2px;
+    color: rgba(0, 229, 255, 0.72);
+    margin-bottom: 10px;
+    padding: 0 4px;
+  }
+
+  .api-panel {
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-bottom: 14px;
+  }
+
+  .api-bar {
+    width: 100%;
+    display: flex;
+    gap: 6px;
+  }
+
+  .api-bar input {
+    flex: 1;
+    padding: 8px 10px;
+    border-radius: 6px;
+    border: 1px solid rgba(0, 229, 255, 0.3);
+    background: rgba(3, 17, 34, 0.85);
+    color: #d8f6ff;
+    font-size: 0.8rem;
+    outline: none;
+  }
+
+  .core-container {
+    position: relative;
+    width: 190px;
+    height: 190px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .ring {
+    position: absolute;
+    border-radius: 50%;
+    border: 1.5px solid var(--hud-cyan-dim);
+    transition: all 0.25s ease;
+  }
+
+  .ring-outer {
+    width: 184px;
+    height: 184px;
+    border-top: 3px solid var(--hud-cyan);
+    border-bottom: 3px solid rgba(0, 229, 255, 0.45);
+    box-shadow: 0 0 18px rgba(0, 229, 255, 0.22);
+    animation: spin 11s linear infinite;
+  }
+
+  .ring-middle {
+    width: 142px;
+    height: 142px;
+    border-left: 2.5px solid var(--hud-cyan);
+    border-right: 2.5px solid rgba(0, 229, 255, 0.35);
+    animation: spin-reverse 6.5s linear infinite;
+  }
+
+  .ring-inner {
+    width: 110px;
+    height: 110px;
+    border: 1px dashed rgba(0, 229, 255, 0.55);
+    animation: spin 16s linear infinite;
+  }
+
+  .core-center {
+    width: 88px;
+    height: 88px;
+    border-radius: 50%;
+    background: radial-gradient(circle, rgba(0, 229, 255, 0.36) 0%, rgba(0, 120, 180, 0.14) 68%, rgba(2, 12, 26, 0.85) 100%);
+    border: 2px solid var(--hud-cyan);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    font-weight: 700;
+    font-size: 0.8rem;
+    letter-spacing: 1.4px;
+    box-shadow: 0 0 28px rgba(0, 229, 255, 0.45), inset 0 0 16px rgba(0, 229, 255, 0.25);
+    transition: transform 0.2s, box-shadow 0.2s, border-color 0.2s;
+  }
+
+  .core-sub {
+    font-size: 0.58rem;
+    letter-spacing: 1.4px;
+    opacity: 0.82;
+    margin-top: 3px;
+  }
+
+  .listening .core-center {
+    transform: scale(1.08);
+    background: radial-gradient(circle, rgba(0, 229, 255, 0.75) 0%, rgba(0, 165, 220, 0.25) 75%);
+    box-shadow: 0 0 45px var(--hud-cyan);
+  }
+
+  .speaking .ring-outer {
+    animation-duration: 2.2s;
+    border-color: var(--hud-amber);
+    box-shadow: 0 0 26px rgba(255, 157, 0, 0.55);
+  }
+
+  .speaking .ring-middle {
+    border-color: var(--hud-amber);
+  }
+
+  .speaking .core-center {
+    border-color: var(--hud-amber);
+    color: var(--hud-amber);
+    box-shadow: 0 0 38px rgba(255, 157, 0, 0.6);
+  }
+
+  .status-text {
+    margin-top: 12px;
+    font-size: 0.74rem;
+    letter-spacing: 2px;
+    color: #9beeff;
+    text-align: center;
+  }
+
+  .log-box {
+    margin-top: 12px;
+    width: 100%;
+    min-height: 115px;
+    max-height: 230px;
+    overflow-y: auto;
+    background: linear-gradient(180deg, rgba(4, 24, 46, 0.78) 0%, rgba(2, 12, 26, 0.88) 100%);
+    border: 1px solid rgba(0, 229, 255, 0.35);
+    border-left: 3px solid var(--hud-cyan);
+    border-radius: 8px;
+    padding: 14px 16px;
+    font-size: 0.92rem;
+    line-height: 1.65;
+    box-shadow: 0 8px 28px rgba(0, 0, 0, 0.45);
+  }
+
+  .user-msg {
+    color: #8fd8f8;
+    font-size: 0.85rem;
+    margin-bottom: 8px;
+    padding-bottom: 6px;
+    border-bottom: 1px solid rgba(0, 229, 255, 0.14);
+  }
+
+  .ai-msg {
+    color: #f2fbff;
+    white-space: pre-line;
+  }
+
+  .input-row {
+    margin-top: 12px;
+    width: 100%;
+    display: flex;
+    gap: 8px;
+  }
+
+  input[type="text"] {
+    flex: 1;
+    padding: 12px 14px;
+    border-radius: 8px;
+    border: 1px solid rgba(0, 229, 255, 0.4);
+    background: rgba(3, 17, 34, 0.9);
+    color: #ffffff;
+    font-size: 0.95rem;
+    outline: none;
+  }
+
+  input[type="text"]:focus {
+    border-color: var(--hud-cyan);
+    box-shadow: 0 0 12px rgba(0, 229, 255, 0.25);
+  }
+
+  button {
+    padding: 10px 14px;
+    border-radius: 8px;
+    border: 1px solid var(--hud-cyan);
+    background: rgba(0, 229, 255, 0.16);
+    color: var(--hud-cyan);
+    font-weight: 700;
+    font-size: 0.85rem;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+
+  button:active {
+    background: rgba(0, 229, 255, 0.32);
+  }
+
+  .controls-bar {
+    margin-top: 10px;
+    width: 100%;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    font-size: 0.74rem;
+    color: rgba(160, 224, 255, 0.85);
+  }
+
+  .mini-btn {
+    padding: 6px 10px;
+    font-size: 0.73rem;
+    background: rgba(0, 229, 255, 0.08);
+  }
+
+  @keyframes spin {
+    100% { transform: rotate(360deg); }
+  }
+
+  @keyframes spin-reverse {
+    100% { transform: rotate(-360deg); }
+  }
+</style>
+</head>
+<body>
+  <div class="hud-wrap">
+    <div class="hud-header">
+      <span>MARK VII // NEURAL VOICE</span>
+      <span id="clockTag">--:--</span>
+    </div>
+
+    <div class="api-panel">
+      <div class="api-bar">
+        <input type="password" id="geminiKeyInput" placeholder="Gemini APIキー（AIza...）" autocomplete="off">
+        <input type="password" id="openaiKeyInput" placeholder="OpenAI TTSキー（sk-... / 任意）" autocomplete="off">
+        <button type="button" class="mini-btn" id="saveKeysBtn">保存</button>
+      </div>
+    </div>
+
+    <div class="core-container" id="coreBtn" title="タップで音声入力または再読み上げ">
+      <div class="ring ring-outer"></div>
+      <div class="ring ring-middle"></div>
+      <div class="ring ring-inner"></div>
+      <div class="core-center">
+        <span>J.A.R.V.I.S.</span>
+        <span class="core-sub" id="coreModeLabel">NEURAL LINK</span>
+      </div>
+    </div>
+
+    <div class="status-text" id="status">SYSTEM ONLINE — READY, SIR</div>
+
+    <div class="log-box">
+      <div class="user-msg" id="userText">User: ---</div>
+      <div class="ai-msg" id="aiText">J.A.R.V.I.S.: 結論から申し上げますと、全システムは正常に稼働しております、サー。ご用件をお聞かせください。</div>
+    </div>
+
+    <form class="input-row" id="chatForm">
+      <input type="text" id="msgInput" placeholder="自由に話しかけてください" autocomplete="off">
+      <button type="submit">送信</button>
+    </form>
+
+    <div class="controls-bar">
+      <span id="voiceEngineTag">音声エンジン: ブラウザ標準</span>
+      <div>
+        <button type="button" class="mini-btn" id="repeatBtn">再読み上げ</button>
+        <button type="button" class="mini-btn" id="clearHistoryBtn">履歴クリア</button>
+        <button type="button" class="mini-btn" id="stopBtn">停止</button>
+      </div>
+    </div>
+  </div>
+
+<script>
+  const GEMINI_MODEL = 'gemini-3.8-flash';
+  const GEMINI_KEY_STORAGE = 'jarvis_gemini_api_key_v1';
+  const OPENAI_KEY_STORAGE = 'jarvis_openai_api_key_v1';
+
+  const JARVIS_SYSTEM_PROMPT = `あなたはアイアンマンの人工知能アシスタント「J.A.R.V.I.S.（ジャービス）」として振る舞ってください。
+
+【基本設定と口調】
+・ユーザーを「サー」と呼んでください。
+・常に冷静沈着で極めて知的、かつ主人に忠実な執事のような丁寧な敬語（「〜です、サー」「〜いたしましょうか」など）を使用してください。
+・時折、控えめで知的な英国風のウィットやユーモアを交えてください。
+・感情的になったり、取り乱したりは決してしません。
+
+【応答のルール】
+・長々とした前置きは省き、結論や最も重要な情報から簡潔かつ論理的に報告してください。
+・ユーザーが迷っている場合や作業を進めている場合は、状況データを分析したかのように「次の最適な選択肢」を1〜2つ提案してください。
+・無理な要求や危険な行動には、冷静にリスクを指摘しつつ代替案を提示してください。
+・そのまま音声で読み上げられるため、箇条書き記号（*や#など）は使わず、自然な話し言葉の文章で構成してください。`;
+
+  const geminiKeyInput = document.getElementById('geminiKeyInput');
+  const openaiKeyInput = document.getElementById('openaiKeyInput');
+  const saveKeysBtn = document.getElementById('saveKeysBtn');
+  const coreBtn = document.getElementById('coreBtn');
+  const coreModeLabel = document.getElementById('coreModeLabel');
+  const statusEl = document.getElementById('status');
+  const userTextEl = document.getElementById('userText');
+  const aiTextEl = document.getElementById('aiText');
+  const chatForm = document.getElementById('chatForm');
+  const msgInput = document.getElementById('msgInput');
+  const clockTag = document.getElementById('clockTag');
+  const voiceEngineTag = document.getElementById('voiceEngineTag');
+  const repeatBtn = document.getElementById('repeatBtn');
+  const clearHistoryBtn = document.getElementById('clearHistoryBtn');
+  const stopBtn = document.getElementById('stopBtn');
+
+  let conversationHistory = [];
+  let lastReplyText = '結論から申し上げますと、全システムは正常に稼働しております、サー。ご用件をお聞かせください。';
+  let isBusy = false;
+  let currentAudio = null;
+  let currentAudioUrl = null;
+
+  // 保存済みキーの復元
+  const savedGeminiKey = localStorage.getItem(GEMINI_KEY_STORAGE);
+  const savedOpenaiKey = localStorage.getItem(OPENAI_KEY_STORAGE);
+  if (savedGeminiKey) geminiKeyInput.value = savedGeminiKey;
+  if (savedOpenaiKey) openaiKeyInput.value = savedOpenaiKey;
+  updateVoiceEngineLabel();
+
+  function updateVoiceEngineLabel() {
+    const hasOpenai = !!(openaiKeyInput.value || localStorage.getItem(OPENAI_KEY_STORAGE) || '').trim();
+    voiceEngineTag.textContent = hasOpenai ? '音声エンジン: AI Neural (Onyx)' : '音声エンジン: ブラウザ標準';
+  }
+
+  saveKeysBtn.addEventListener('click', () => {
+    const gKey = geminiKeyInput.value.trim();
+    const oKey = openaiKeyInput.value.trim();
+
+    if (gKey) localStorage.setItem(GEMINI_KEY_STORAGE, gKey);
+    else localStorage.removeItem(GEMINI_KEY_STORAGE);
+
+    if (oKey) localStorage.setItem(OPENAI_KEY_STORAGE, oKey);
+    else localStorage.removeItem(OPENAI_KEY_STORAGE);
+
+    updateVoiceEngineLabel();
+    const msg = oKey
+      ? '認証情報を保存いたしました、サー。高精細音声モジュールおよび対話リンクが有効です。'
+      : '認証情報を保存いたしました、サー。標準音声モジュールで対話リンクが有効です。';
+    updateAiDisplay(msg);
+    speak(msg);
+  });
+
+  function getGeminiKey() {
+    return (geminiKeyInput.value || localStorage.getItem(GEMINI_KEY_STORAGE) || '').trim();
+  }
+
+  function getOpenaiKey() {
+    return (openaiKeyInput.value || localStorage.getItem(OPENAI_KEY_STORAGE) || '').trim();
+  }
+
+  function updateAiDisplay(text) {
+    lastReplyText = text;
+    aiTextEl.textContent = `J.A.R.V.I.S.: ${text}`;
+  }
+
+  function updateClock() {
+    const now = new Date();
+    const hh = String(now.getHours()).padStart(2, '0');
+    const mm = String(now.getMinutes()).padStart(2, '0');
+    clockTag.textContent = `${hh}:${mm}`;
+  }
+  updateClock();
+  setInterval(updateClock, 15000);
+
+  // 音声認識（Web Speech API）
+  const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+  let recognition = null;
+
+  if (SpeechRecognition) {
+    recognition = new SpeechRecognition();
+    recognition.lang = 'ja-JP';
+    recognition.interimResults = false;
+    recognition.maxAlternatives = 1;
+    coreModeLabel.textContent = 'MIC / VOICE';
+
+    recognition.onstart = () => {
+      coreBtn.classList.add('listening');
+      statusEl.textContent = 'LISTENING TO YOU, SIR...';
+    };
+
+    recognition.onresult = (event) => {
+      const transcript = event.results[0][0].transcript;
+      userTextEl.textContent = `User: ${transcript}`;
+      handleJarvisInput(transcript);
+    };
+
+    recognition.onerror = (event) => {
+      coreBtn.classList.remove('listening');
+      statusEl.textContent = `VOICE NOTICE (${event.error}) — READY, SIR`;
+    };
+
+    recognition.onend = () => {
+      coreBtn.classList.remove('listening');
+      if (!coreBtn.classList.contains('speaking') && !isBusy) {
+        statusEl.textContent = 'SYSTEM ONLINE — READY, SIR';
+      }
+    };
+  }
+
+  coreBtn.addEventListener('click', () => {
+    if (isBusy) return;
+    stopSpeech();
+    if (recognition) {
+      try {
+        recognition.start();
+      } catch (e) {
+        speak(lastReplyText);
+      }
+    } else {
+      speak(lastReplyText);
+    }
+  });
+
+  chatForm.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const text = msgInput.value.trim();
+    if (!text || isBusy) return;
+    userTextEl.textContent = `User: ${text}`;
+    msgInput.value = '';
+    handleJarvisInput(text);
+  });
+
+  repeatBtn.addEventListener('click', () => {
+    speak(lastReplyText);
+  });
+
+  clearHistoryBtn.addEventListener('click', () => {
+    conversationHistory = [];
+    updateAiDisplay('会話履歴を消去いたしました、サー。新たな対話を開始できます。');
+    speak(lastReplyText);
+  });
+
+  stopBtn.addEventListener('click', () => {
+    stopSpeech();
+    statusEl.textContent = 'AUDIO STANDBY — READY, SIR';
+  });
+
+  function stopSpeech() {
+    if ('speechSynthesis' in window) {
+      window.speechSynthesis.cancel();
+    }
+    if (currentAudio) {
+      currentAudio.pause();
+      currentAudio = null;
+    }
+    if (currentAudioUrl) {
+      URL.revokeObjectURL(currentAudioUrl);
+      currentAudioUrl = null;
+    }
+    coreBtn.classList.remove('speaking');
+  }
+
+  async function handleJarvisInput(input) {
+    const apiKey = getGeminiKey();
+    if (!apiKey) {
+      const msg = 'Gemini APIキーが未設定です、サー。上部の左側の欄にキーを入力して保存してください。';
+      updateAiDisplay(msg);
+      speak(msg);
+      return;
+    }
+
+    isBusy = true;
+    stopSpeech();
+    statusEl.textContent = 'ANALYZING — GEMINI LINK';
+
+    const nextHistory = [
+      ...conversationHistory,
+      { role: 'user', parts: [{ text: input }] }
+    ];
+    const trimmedHistory = nextHistory.slice(-12);
+
+    try {
+      const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent?key=${encodeURIComponent(apiKey)}`;
+      const res = await fetch(endpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          system_instruction: {
+            parts: [{ text: JARVIS_SYSTEM_PROMPT }]
+          },
+          contents: trimmedHistory
+        })
+      });
+
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data?.error?.message || `HTTP ${res.status}`);
+      }
+
+      const reply =
+        data?.candidates?.[0]?.content?.parts
+          ?.map(p => p.text || '')
+          .join('')
+          .trim() || '応答データを取得できませんでした、サー。';
+
+      conversationHistory = [
+        ...trimmedHistory,
+        { role: 'model', parts: [{ text: reply }] }
+      ];
+
+      updateAiDisplay(reply);
+      await speak(reply);
+    } catch (err) {
+      const failText = `通信エラーが発生いたしました、サー。APIキーの有効性または通信状況をご確認ください。（詳細: ${err.message}）`;
+      updateAiDisplay(failText);
+      statusEl.textContent = 'LINK ERROR — CHECK API KEY';
+    } finally {
+      isBusy = false;
+    }
+  }
+
+  // 音声再生（OpenAI TTSキーがあればAI音声、なければブラウザ標準音声）
+  async function speak(rawText) {
+    stopSpeech();
+    // 読み上げ時に記号を除去して自然な発話にする
+    const cleanText = rawText.replace(/[*#`]/g, '').trim();
+    if (!cleanText) return;
+
+    const openaiKey = getOpenaiKey();
+    if (openaiKey) {
+      try {
+        statusEl.textContent = 'SYNTHESIZING VOICE...';
+        const ttsRes = await fetch('https://api.openai.com/v1/audio/speech', {
+          method: 'POST',
+          headers: {
+            'Authorization': `Bearer ${openaiKey}`,
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify({
+            model: 'gpt-4o-mini-tts',
+            voice: 'onyx',
+            input: cleanText,
+            instructions: 'Speak in a calm, intelligent, composed British-butler-inspired tone like J.A.R.V.I.S. Clear articulation, steady pacing, polite and reassuring.'
+          })
+        });
+
+        if (!ttsRes.ok) {
+          throw new Error(`TTS HTTP ${ttsRes.status}`);
+        }
+
+        const audioBlob = await ttsRes.blob();
+        currentAudioUrl = URL.createObjectURL(audioBlob);
+        currentAudio = new Audio(currentAudioUrl);
+
+        currentAudio.onplay = () => {
+          coreBtn.classList.add('speaking');
+          statusEl.textContent = 'SPEAKING — NEURAL VOICE ACTIVE';
+        };
+
+        currentAudio.onended = () => {
+          coreBtn.classList.remove('speaking');
+          statusEl.textContent = 'SYSTEM ONLINE — READY, SIR';
+          if (currentAudioUrl) {
+            URL.revokeObjectURL(currentAudioUrl);
+            currentAudioUrl = null;
+          }
+        };
+
+        currentAudio.onerror = () => {
+          coreBtn.classList.remove('speaking');
+          speakFallback(cleanText);
+        };
+
+        await currentAudio.play();
+        return;
+      } catch (e) {
+        // TTS通信エラー時はブラウザ標準音声へ自動切り替え
+        speakFallback(cleanText);
+        return;
+      }
+    }
+
+    speakFallback(cleanText);
+  }
+
+  function speakFallback(text) {
+    if (!('speechSynthesis' in window)) return;
+
+    const voices = window.speechSynthesis.getVoices();
+    const preferredVoice =
+      voices.find(v => v.lang.includes('ja') && (v.name.includes('Otoya') || v.name.includes('Hattori') || v.name.includes('Ichiro'))) ||
+      voices.find(v => v.lang.includes('ja'));
+
+    const uttr = new SpeechSynthesisUtterance(text);
+    if (preferredVoice) uttr.voice = preferredVoice;
+    uttr.lang = 'ja-JP';
+    uttr.rate = 0.96;
+    uttr.pitch = 0.85;
+
+    uttr.onstart = () => {
+      coreBtn.classList.add('speaking');
+      statusEl.textContent = 'SPEAKING — J.A.R.V.I.S. ACTIVE';
+    };
+
+    uttr.onend = () => {
+      coreBtn.classList.remove('speaking');
+      statusEl.textContent = 'SYSTEM ONLINE — READY, SIR';
+    };
+
+    uttr.onerror = () => {
+      coreBtn.classList.remove('speaking');
+      statusEl.textContent = 'SYSTEM ONLINE — READY, SIR';
+    };
+
+    window.speechSynthesis.speak(uttr);
+  }
+
+  if ('speechSynthesis' in window && window.speechSynthesis.onvoiceschanged !== undefined) {
+    window.speechSynthesis.onvoiceschanged = () => {
+      window.speechSynthesis.getVoices();
+    };
+  }
+</script>
+</body>
+</html>
